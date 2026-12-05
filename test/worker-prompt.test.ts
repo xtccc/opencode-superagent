@@ -316,7 +316,7 @@ describe("worker_prompt tool visibility", () => {
 
     const routerTools: Record<string, unknown> = { worker_prompt: {}, dispatch: {}, read: {} }
     filterSessionTools(ROUTER, routerTools)
-    expect(Object.keys(routerTools)).toEqual(["worker_prompt", "dispatch"])
+    expect(Object.keys(routerTools)).toEqual(["worker_prompt", "dispatch", "read"])
 
     const workerTools: Record<string, unknown> = { worker_prompt: {}, dispatch: {}, read: {} }
     filterSessionTools(WORKER, workerTools)

@@ -22,12 +22,10 @@ import {
   GROUP_LABELS,
   RISK_LABELS,
   ROUTER_LIMITS,
-  ROUTER_PERMISSION_ACTIONS,
   ROUTER_PERMISSIONS,
   ROUTER_TOOL_SPECS,
   ROUTER_TOOLS,
   specFor,
-  toolPermission,
   type ToolParam,
 } from "../src/tools.js"
 
@@ -129,20 +127,11 @@ describe("superagent tool catalog", () => {
     expect(displayWidth("能力边界")).toBe(8)
   })
 
-  test("every catalog tool declares an action the router session allows", () => {
-    expect(ROUTER_PERMISSIONS[0]).toEqual({ action: "*", resource: "*", effect: "deny" })
-    for (const spec of ROUTER_TOOL_SPECS) {
-      const action = toolPermission(spec)
-      expect({ tool: spec.name, allowed: ROUTER_PERMISSION_ACTIONS.includes(action) }).toEqual({
-        tool: spec.name,
-        allowed: true,
-      })
-      // Last matching rule decides, exactly like Tool.snapshot's filter.
-      const deciding = ROUTER_PERMISSIONS.filter((rule) => rule.action === "*" || rule.action === action).at(-1)
-      expect({ tool: spec.name, effect: deciding?.effect }).toEqual({ tool: spec.name, effect: "allow" })
-    }
-    // Actions no tool declares stay denied, so file and shell tools never appear.
-    expect(ROUTER_PERMISSIONS.some((rule) => rule.action === "edit" || rule.action === "read")).toBe(false)
+  test("the router session may use every tool, including the host toolset", () => {
+    // The router has to be able to open a file or run one command to verify a
+    // worker's claim; dispatch-first is enforced by ROUTER_PROMPT, not by
+    // dropping tools from its catalog.
+    expect(ROUTER_PERMISSIONS).toEqual([{ action: "*", resource: "*", effect: "allow" }])
   })
 
   test("the ticket tools register the catalog permission action", async () => {

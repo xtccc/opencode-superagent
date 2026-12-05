@@ -395,9 +395,9 @@ const ensureRouterUnlocked = Effect.fn("superagent.ensureRouterUnlocked")(functi
     ...(routerAgent === undefined ? {} : { agent: routerAgent }),
     ...(where === undefined ? {} : { location: { directory: AbsolutePath.make(where) } }),
     metadata: superagentMetadata("router"),
-    // Derived from the tool catalog: a tool whose permission action is not
-    // allowed here is dropped from the Router's toolset by `Tool.snapshot`,
-    // so adding a tool without its action would hide it silently.
+    // The Router keeps the full host toolset so it can independently verify a
+    // worker's result; `ROUTER_PROMPT` (not this permission set) keeps it
+    // dispatch-first and tool-frugal.
     permissions: ROUTER_PERMISSIONS,
   })
   rememberRouter(dirKey, created.id)

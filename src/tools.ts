@@ -5,10 +5,11 @@
  * - `server.ts` registrations take their description and permission action
  *   from here (`specFor`), which throws when a tool has no entry, so a
  *   registration cannot ship undocumented or invisible;
- * - `context.ts` filters the Router's toolset by `ROUTER_TOOLS`, derived below;
- * - the Router session's permissions come from `ROUTER_PERMISSIONS`, also
- *   derived below, because `Tool.snapshot` hides a tool whose permission
- *   action is wholly denied;
+ * - `context.ts` uses `ROUTER_TOOLS` to strip these router-only tools from a
+ *   worker session so it cannot dispatch or mess with tickets;
+ * - the Router session's permissions come from `ROUTER_PERMISSIONS` below: the
+ *   Router keeps the full host toolset so it can independently verify a
+ *   worker's result, and only `ROUTER_PROMPT` keeps it dispatch-first;
  * - the TUI `/tools` command renders the same entries, so a new tool shows up
  *   without touching the command.
  *
@@ -346,7 +347,10 @@ export const ROUTER_TOOL_SPECS: ReadonlyArray<ToolSpec> = [
 
 const specsByName = new Map(ROUTER_TOOL_SPECS.map((spec) => [spec.name, spec]))
 
-/** Tools the Router may see; `context.ts` strips everything else from its toolset. */
+/**
+ * Router-only catalog tools; `context.ts` strips these from a worker's toolset.
+ * The Router itself also keeps the full host toolset (see `ROUTER_PERMISSIONS`).
+ */
 export const ROUTER_TOOLS: ReadonlySet<string> = new Set(specsByName.keys())
 
 /** Catalog entry for a registered tool. Throws so a registration can never ship undocumented. */
@@ -359,29 +363,25 @@ export function specFor(name: string): ToolSpec {
 /** The permission action a tool registers with; absent means its own name. */
 export const toolPermission = (spec: ToolSpec): string => spec.permission ?? spec.name
 
-/** Visibility actions the catalog needs; sorted so the ruleset stays stable across restarts. */
-export const ROUTER_PERMISSION_ACTIONS: ReadonlyArray<string> = [
-  ...new Set(ROUTER_TOOL_SPECS.map(toolPermission)),
-].sort()
-
 /**
- * The Router session's permission ruleset. Deny everything first, then allow
- * exactly the actions its catalog tools register with: `Tool.snapshot` drops a
- * tool whose action is wholly denied, so a missing allow here hides the tool
- * from the model even though it is registered and documented.
+ * The Router session's permission ruleset. The Router deliberately keeps the
+ * full host toolset (read/bash/edit/write/grep/...): independently verifying a
+ * worker's claim needs real tools, and a hard filter would make the check
+ * impossible. The dispatch-first discipline lives in `ROUTER_PROMPT` instead,
+ * so the Router can still open a file or run one command when a decision
+ * hinges on it.
  */
 export const ROUTER_PERMISSIONS: ReadonlyArray<{
   readonly action: string
   readonly resource: string
   readonly effect: "allow" | "deny"
-}> = [
-  { action: "*", resource: "*", effect: "deny" },
-  ...ROUTER_PERMISSION_ACTIONS.map((action) => ({ action, resource: "*", effect: "allow" as const })),
-]
+}> = [{ action: "*", resource: "*", effect: "allow" }]
 
-/** What the Router cannot do, independent of which tools it currently has. */
+/** Behavioral boundaries the Router keeps even though it now has every tool. */
 export const ROUTER_LIMITS: ReadonlyArray<string> = [
-  "不能写文件或执行命令：只能用 file_read 读工作区文本（拒绝密钥），写改派 Worker。",
+  "默认不亲自干活：实现、调查、修复、测试与批量改动一律派 Worker；Router 只做对话、分派与验收。",
+  "复验是抽样核验，不是重跑：只抽查影响决策的关键步骤，不重做整套测试，也不通读 Worker 已处理的内容。",
+  "工具调用要克制：能派 Worker 就不自己动手，读输出只取必要片段，别把大段日志读进上下文。",
   "不能操作非 superagent 会话：abort_session 只接受插件自己创建的 Worker，用户会话、Router 自身和未知 sessionID 一律拒绝。",
   "不能修改自身：改不了自己的 prompt、工具集或配置，也不能终止自己所在的 Router 会话。",
   "不能直接和 Worker 的模型对话：只能 dispatch 任务，或读它的状态、最近 assistant 消息与报告全文（report_read）。",

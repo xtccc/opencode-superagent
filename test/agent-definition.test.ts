@@ -291,6 +291,21 @@ describe("superagent agent markdown templates", () => {
     }
   })
 
+  test("ROUTER_PROMPT requires key-step verification without redoing the work", () => {
+    // The router now has the full host toolset, so the prompt is the only guard
+    // that keeps it reviewing a few key claims instead of shadowing the worker.
+    expect(ROUTER_PROMPT).toContain("独立复验")
+    for (const term of [
+      "1~3 个关键点",
+      "不重跑整套测试",
+      "工具调用越少越好",
+      "第二个 Worker",
+      "只留结论",
+    ]) {
+      expect(ROUTER_PROMPT).toContain(term)
+    }
+  })
+
   test("the worker prompt reports blockers and falsified directions instead of declaring defeat", () => {
     const { system } = AGENT_DEFINITIONS.find((definition) => definition.id === WORKER_AGENT)!
     for (const term of ["阻塞原因", "已经试过且证伪的方向", "替代路径", "不要自行断言"]) {

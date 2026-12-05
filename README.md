@@ -132,7 +132,7 @@ opencode plugin add opencode-superagent
 | `/tickets` | Superagent tickets | 两级浏览：列表（工单在前、worker 在后）→ 详情。列表里 `⏎` 进详情、`/` 搜索、`q`/`esc` 退出；行尾 `p1 w=xxx123` 的 `w=` 是该工单**最近一次** dispatch 的 worker 会话尾 6 位（没派过不显示）。详情里 `⏎` 进入该行的 worker 会话（工单取最近一次 dispatch 的 worker，先 `session.get` 校验，会话已不存在时提示「该工单的会话 … 不可用」；无 worker 时提示「该工单暂无会话」）、`q`/`esc` 返回列表（搜索词与光标保留），`↑↓`/`PgUp`/`PgDn` 滚动详情。自绘面板（`src/tui-picker.ts`）按终端尺寸放大：默认占终端高度的 75%（12–30 行可见），窄终端自动收列宽。 |
 | `/alltickets` | Superagent all tickets | **跨所有分区**聚合浏览工单（`/tickets` 只看当前会话目录）。面板标题是「共 N 条，K 个目录」，工单按**目录分组**，每组前有一行「目录 <路径> · <分区 key> · <n> 条」；组内仍是工单本身（`⏎` 看详情、`/` 搜索、`q`/`esc` 退出，详情里 `⏎` 进入该工单最近一次 dispatch 的 worker 会话）。只有一个分区时输出与 `/tickets` 逐字节相同（不加多余的总计行）。适合「网关同时服务多个目录，想一眼看到每个目录各压了多少工单」的场景。 |
 | `/abort` | Superagent abort worker | 选择要终止的 Worker，或首项「清理全部已结束 worker」（`stale`）批量清理；结果显示在 toast 里。 |
-| `/tools`（别名 `/superagent-tools`） | Superagent tools | 按调度类/查询类/控制类分组列出 Router 当前可用的全部工具，每行显示风险等级（只读/可写/终止）与必填参数；选中某个工具后弹窗给出参数表（名称、必填、类型、说明）、确认方式与用法，末行「能力边界」列出 Router 不能做什么。清单来自 `src/tools.ts` 的工具注册表，新增工具无需改动该命令。 |
+| `/tools`（别名 `/superagent-tools`） | Superagent tools | 按调度类/查询类/控制类分组列出 Router 当前可用的全部工具，每行显示风险等级（只读/可写/终止）与必填参数；选中某个工具后弹窗给出参数表（名称、必填、类型、说明）、确认方式与用法，末行「能力边界」列出 Router 的行为边界（默认不亲自干活、复验只核关键步骤、工具调用要克制等）。清单来自 `src/tools.ts` 的工具注册表，新增工具无需改动该命令。 |
 | `/ticket <id>` | Superagent ticket detail | 直接看单张工单详情（`/tickets` 负责浏览 + 搜索，本命令只开一张）。`id` 接受全 ID，也接受侧栏显示的 **4 位短 ID**（如 `dc8d`）；前缀/中间片段同样命中，多个候选会列出让你选。 |
 
 - 短 ID 搜索（`src/ticket-search.ts`）的排序：全 ID 精确 > 后缀（短 ID）> 前缀 > 中间片段 > 标题包含；比较时忽略大小写和 `tk`/`_`/`-` 分隔符，所以 `TK_mwbk-ve34`、`dc8d`、`bkve34` 都能找到 `tk_mwbkve34_dc8d`。歧义（多个同级命中）时不猜，列出候选。
@@ -185,7 +185,8 @@ Router 的 system prompt 只保留**字节稳定**的 `ROUTER_PROMPT`（prompt c
 | `worker_prompt({ sessionID, text, delivery?, interrupt? })` | 给已跟踪的 Worker 追加 `[router:follow-up]` 提示词：`delivery` 默认 `queue`，可选 `steer`；`interrupt=true` 先 steer 入队再 `interrupt({ resume: true })`。可恢复 `running`/`idle`/`done` 的 Worker（done 会话会恢复执行、复用上下文）；工单已关闭仍可投递，但会提示先用 `ticket_update` 重开；无工单或 failed/aborted 的 Worker 拒绝。 |
 | `abort_session({ sessionID?, reason?, all?, stale? })` | 终止/清理 Worker：中断、等待终态、标记 `aborted`、解除 thread 亲和（见[终止会话](#终止会话-abort_session)）。 |
 
-- 只有 Router 能调这些工具（`dispatch`、`sleep`、`ticket_*`、`thread_detail`/`worker_detail`/`report_read`/`file_read`/`worker_prompt`/`abort_session` 复用 `status` 的权限位，Router 会话已放行；其他会话直调会被拒绝）。`file_read` 是 Router 专用的受限读文件工具，不会放开宿主的通用 `read` 给 Router（那会绕过敏感文件边界，也会让 Worker 失去读文件能力）。
+- 只有 Router 能调这些工具（`dispatch`、`sleep`、`ticket_*`、`thread_detail`/`worker_detail`/`report_read`/`file_read`/`worker_prompt`/`abort_session`）；Worker 会话的工具列表里没有它们，直调也会被拒绝。
+- Router 同时保留宿主**全部工具**（`read`/`bash`/`edit`/`write`/`grep` 等）。这是为了让它能**独立复验** Worker 的结果：只抽查 1~3 个影响决策的关键步骤（目标文件/行是否改了、关键输出是否存在、跑一个最小目标测试或复现命令），不重跑整套测试、不重复 Worker 的调查。默认仍以调度为主，实现、调查、修复、测试与批量改动继续派 Worker；工具调用越少越好，读输出只取必要片段，避免把大段内容读进 Router 上下文。
 - `dispatch` 的 `effort` 是 **模型 variant**：在 `sessions.create` 时写进 `model.variant`（`sessions.prompt` 没有档位字段，不能逐条改）。合法值以 `ctx.model.list()` 里该模型的 `variants` 为准——服务端对未知 variant 不报错、会存成坏值，所以由插件侧白名单校验：不在列表时报 `dispatch: effort <档位> is not available for <provider>/<model>; available: ...; omit effort to inherit the router's current effort`，不建会话。`effort` 不能和 `agent` 覆盖同用（agent 保留自己的模型）；`model.list` 不可用或模型探测失败时降级为继承 Router 档位并记日志，派发不中断，工单历史写作 `effort=<档位> (unverified: inherited)`。派发时记一条 `effort=<档位>`，`/ticket <id>` 详情里显示「档位：」。
 - `worker_prompt` 接受 `store.workers` 中 `running`/`idle`/`done` 的 Worker（done 可被恢复以沿用已积累的上下文）；Router 自身、未知 session、failed/aborted 记录、无关联工单的 Worker 仍被拒绝。工单已关闭（done/failed/cancelled/superseded）不再拒绝：照常投递并在回复里提醒 `ticket <id> is closed (<state>) — reopen it with ticket_update({ status: "in_progress" })`。一张工单会累计所有关联过的 Worker（`workerSessionIDs` 列表），门禁会检查列表里所有存活 Worker。
 - 何时用哪个档位：`low` 只读查询、跑命令看结果、单文件小改、文案/格式调整、路径已知的机械修改、验证类任务；`medium`（默认）常规实现、多文件小改、补测试、排查单个已明确的失败；`high` 并发/状态机/协议设计、跨模块重构、难复现的 bug、需要在多个方案间权衡。不要因为「保险」一律用 high；不传 `effort` = 继承 Router 当前档位。Worker 失败或被中断后重派升一档（low→medium→high），并在任务描述里写一句升档原因；每次 dispatch 的 `task` 首行写 `effort=<档位>：<理由>`，便于事后核对。
@@ -193,7 +194,7 @@ Router 的 system prompt 只保留**字节稳定**的 `ROUTER_PROMPT`（prompt c
 - 唤醒基线比较的是**身份**而不是计数器：终态 Worker 按 `sessionID + state/updatedAt` 快照，pending 按 trigger id 快照。这样「一个终态 Worker 被唤起、同时另一个完成」（终态数不变）或「空闲钩子冲掉队列、同时新 trigger 到达」（队列长度不变）都不会被静默吞掉。
 - `store` 与 Worker 注册表挂在 `globalThis` 的稳定 symbol 上（`opencode-superagent.store.v1` / `opencode-superagent.workers.v1`），进程内同一份代码的多个副本（重复安装路径、重新 reconcile）共享同一份状态；不同版本的副本仍需重启网关才能共享。
 - `ensureRouter` 的「检查 → 建会话 → 落 KV」被一把进程级信号量串起来（同样挂 `globalThis`：`opencode-superagent.router-lock.v1`），并发调用（新 trigger、`router` RPC、flush 同时触发）不会各建一个 Router 再互相覆盖；持锁后重新读一次 `routerID`，抢输的一方直接复用赢家的会话。Effect 在成功/失败/中断时都会释放许可，一次失败的建会话不会堵住下一次。
-- Router 会话的权限位由 `src/tools.ts` 的目录派生（`ROUTER_PERMISSIONS`）：新增工具必须在 spec 里声明 `permission`，`Tool.snapshot` 会按该权限位过滤，漏声明会让工具从模型可见列表里消失。
+- Router 会话的权限位由 `src/tools.ts` 的 `ROUTER_PERMISSIONS` 给出，当前是 `allow *`：Router 保留宿主全量工具（复验需要）。能力边界不靠权限过滤，而由 `ROUTER_PROMPT` 与 `/tools` 的「行为边界」约束；Router-only 工具（`ROUTER_TOOLS`）仍会从 Worker 的可见列表里剥离。新增 superagent 工具仍要在 spec 里声明 `permission`，供工具注册与目录展示复用。
 - 所有 Spill 输出都是紧凑文本，`thread_detail`/`worker_detail` 单次总长度控制在 6000 字内，超出截断并注明；`report_read` 按页返回（默认 4000 字/页）。
 - trigger 历史持久化在 KV（`trigger:<id>`，含全文、route、sessionID）：排队事件入队即记（全文，内存同步+KV 异步），flush 后补 `route=router`；直投 Worker 的事件由 prompt 钩子补记（文本与 Worker 可见格式一致）。hydrate 只加载最近 200 条（按 createdAt 倒序），`triggerTotal` 记总数。
 

@@ -103,7 +103,7 @@ describe("sleep tool validation", () => {
 })
 
 describe("sleep is router-only", () => {
-  test("the router's toolset keeps sleep while a tracked worker's drops it", () => {
+  test("the router keeps its full toolset while a tracked worker drops router-only tools", () => {
     store.workers.set(WORKER, {
       sessionID: WORKER,
       threadID: "thread:1",
@@ -114,7 +114,7 @@ describe("sleep is router-only", () => {
 
     const routerTools: Record<string, unknown> = { sleep: {}, dispatch: {}, read: {}, edit: {} }
     filterSessionTools(ROUTER, routerTools)
-    expect(Object.keys(routerTools)).toEqual(["sleep", "dispatch"])
+    expect(Object.keys(routerTools)).toEqual(["sleep", "dispatch", "read", "edit"])
 
     const workerTools: Record<string, unknown> = { sleep: {}, dispatch: {}, read: {}, edit: {} }
     filterSessionTools(WORKER, workerTools)
@@ -168,7 +168,7 @@ describe("sleep is router-only", () => {
 
     const routerEvent = { sessionID: ROUTER, tools: { sleep: {}, dispatch: {}, read: {} }, system: [] }
     await Effect.runPromise(handler!(routerEvent))
-    expect(Object.keys(routerEvent.tools)).toEqual(["sleep", "dispatch"])
+    expect(Object.keys(routerEvent.tools)).toEqual(["sleep", "dispatch", "read"])
     expect(routerEvent.system).toHaveLength(1)
   })
 

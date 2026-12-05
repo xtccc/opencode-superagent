@@ -383,7 +383,7 @@ describe("router identity is per partition", () => {
 
     const routerTools: Record<string, unknown> = { dispatch: {}, sleep: {}, bash: {} }
     filterSessionTools(routerB, routerTools)
-    expect(Object.keys(routerTools).sort()).toEqual(["dispatch", "sleep"])
+    expect(Object.keys(routerTools).sort()).toEqual(["bash", "dispatch", "sleep"])
 
     const userTools: Record<string, unknown> = { dispatch: {}, sleep: {}, bash: {} }
     filterSessionTools("ses_user", userTools)

@@ -1254,7 +1254,7 @@ async function tools(context: Plugin.Context) {
           }),
           {
             title: "能力边界",
-            description: `Router 不能做什么（${ROUTER_LIMITS.length} 条）`,
+            description: `Router 的行为边界（${ROUTER_LIMITS.length} 条）`,
             footer: "不含工具",
             category: "说明",
             value: LIMITS_CHOICE,

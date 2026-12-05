@@ -5,7 +5,21 @@ version is independent of the main OpenCode line (see README, "发布与构建")
 
 ## Unreleased
 
-Nothing yet — see 0.7.0 below.
+### Changed
+
+- **Router keeps the full host toolset.** `ROUTER_PERMISSIONS` now allows every
+  action, and `context.ts` no longer strips the host tools from the Router's
+  session. The Router can read files and run commands to independently verify
+  what a Worker claims, instead of trusting the report. Worker sessions still
+  lose every router-only tool.
+- **Verification is sampling, not shadowing.** `ROUTER_PROMPT` now requires a
+  1–3 point spot check of the key steps (target file/line changed, key output
+  exists, a minimal target test or repro) and explicitly forbids rerunning the
+  whole suite, repeating the Worker's investigation, or reading whole files
+  into context. Detailed work, fixes, and broader tests stay with Workers.
+- **Router stays tool-frugal.** The prompt and the `/tools` boundary view now
+  state that the Router calls tools as little as possible: dispatch first, take
+  only the needed slice of output, and keep its context as a dispatch desk.
 
 ## 0.7.0 — 2026-11-23
 

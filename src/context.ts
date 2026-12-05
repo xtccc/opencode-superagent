@@ -101,25 +101,26 @@ export function buildStatusInjection(
 }
 
 /**
- * Narrow one request's toolset by session role. The Router (of any directory
- * partition) keeps only the catalog tools; a tracked Worker loses every
+ * Narrow one request's toolset by session role. A tracked Worker loses every
  * router-only tool (dispatch, sleep, tickets, recall, abort_session), so those
- * tools are not listed to the worker model at all. User sessions are left
- * untouched.
+ * tools are not listed to the worker model at all. The Router keeps the full
+ * host toolset: it may need to independently verify a worker's result, and the
+ * prompt (not a hard filter) keeps it from becoming a second worker. User
+ * sessions are left untouched.
  */
 export function filterSessionTools(sessionID: string, tools: Record<string, unknown>): void {
-  const router = isRouterSession(sessionID)
   const worker = store.workers.has(sessionID)
-  if (!router && !worker) return
+  if (!worker) return
   for (const name of Object.keys(tools)) {
-    if (router ? !ROUTER_TOOLS.has(name) : ROUTER_TOOLS.has(name)) delete tools[name]
+    if (ROUTER_TOOLS.has(name)) delete tools[name]
   }
 }
 
 /**
  * Context hook: strip each session's toolset to what that role may see
- * (Router: catalog only; Worker: catalog tools removed), then append the
- * router prompt for the Router.
+ * (Router: everything, including the host tools, for independent verification;
+ * Worker: router-only tools removed), then append the router prompt for the
+ * Router.
  *
  * The system block must stay byte-stable for prompt caching: it carries only
  * `ROUTER_PROMPT`, never live counters or recall. Dynamic state would change

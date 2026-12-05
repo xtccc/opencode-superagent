@@ -170,9 +170,9 @@ describe("file_read registration and catalog", () => {
       createdAt: 1,
     }
     store.workers.set(WORKER, worker)
-    const routerTools = { file_read: {}, status: {} }
+    const routerTools = { file_read: {}, status: {}, read: {} }
     filterSessionTools(ROUTER, routerTools)
-    expect(Object.keys(routerTools)).toEqual(["file_read", "status"])
+    expect(Object.keys(routerTools)).toEqual(["file_read", "status", "read"])
     const workerTools = { file_read: {}, read: {} }
     filterSessionTools(WORKER, workerTools)
     expect(Object.keys(workerTools)).toEqual(["read"])
