@@ -5,6 +5,21 @@ version is independent of the main OpenCode line (see README, "发布与构建")
 
 ## Unreleased
 
+### Added
+
+- **Cross-session handoff document for the Router.** The new router-only
+  `handoff` tool keeps one Markdown document per working directory under
+  `$XDG_DATA_HOME/opencode-superagent/handoff/<dirKey>/HANDOFF.md`
+  (`~/.local/share/opencode-superagent/handoff/...` by default). `append`
+  records a discovery, breakthrough, decision or pitfall (newest entry first,
+  identical entries skipped, 8,000 chars per entry, rotation to
+  `HANDOFF.<timestamp>.md` at 1MB); `read` pages by character range; `list`
+  shows every directory that has a document. `directory` is an absolute path
+  and defaults to the Router's own partition directory. `ROUTER_PROMPT` now
+  says which facts are worth recording and tells the Router to read the
+  document before repeating an investigation after a restart. Worker sessions
+  do not see the tool.
+
 ### Changed
 
 - **Router keeps the full host toolset.** `ROUTER_PERMISSIONS` now allows every

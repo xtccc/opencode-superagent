@@ -5,6 +5,7 @@ import { Effect } from "effect"
 import { AbortInput } from "../src/abort.js"
 import { DispatchInput, StatusInput } from "../src/dispatch.js"
 import { FileReadInput } from "../src/file-read.js"
+import { HandoffInput } from "../src/handoff.js"
 import { ReportReadInput, ThreadDetailInput, WorkerDetailInput } from "../src/recall.js"
 import { SleepInput } from "../src/sleep.js"
 import { WorkerPromptInput } from "../src/worker-prompt.js"
@@ -40,6 +41,7 @@ const schemas = {
   worker_detail: WorkerDetailInput,
   report_read: ReportReadInput,
   file_read: FileReadInput,
+  handoff: HandoffInput,
   abort_session: AbortInput,
   worker_prompt: WorkerPromptInput,
   sleep: SleepInput,

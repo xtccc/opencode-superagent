@@ -8,6 +8,7 @@ import { hydrateDirs, dirKeyFor, resolveDirectory } from "./src/dirs.js"
 import { registerTools } from "./src/dispatch.js"
 import { registerFileRead } from "./src/file-read.js"
 import { formatTrigger } from "./src/format.js"
+import { registerHandoff } from "./src/handoff.js"
 import { Definition } from "./src/protocol.js"
 import { hydrateReports } from "./src/report.js"
 import { ensureRouter, enqueuePending, flushPending, hydratePending, registerRouterIdle } from "./src/router.js"
@@ -166,6 +167,7 @@ export default Plugin.define({
     yield* hydrateReports(ctx)
     yield* registerTools(ctx)
     yield* registerFileRead(ctx)
+    yield* registerHandoff(ctx)
     yield* registerSleep(ctx)
     yield* registerTicketTools(ctx)
     yield* registerAbort(ctx)

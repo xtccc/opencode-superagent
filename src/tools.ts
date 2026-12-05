@@ -300,6 +300,39 @@ export const ROUTER_TOOL_SPECS: ReadonlyArray<ToolSpec> = [
     ],
   },
   {
+    name: "handoff",
+    group: "control",
+    description:
+      "Maintain the Router's per-directory handoff document: append a discovery, breakthrough, decision or pitfall (title + text), read the document by character range, or list every directory that has one. Documents live under $XDG_DATA_HOME/opencode-superagent/handoff (default ~/.local/share/opencode-superagent/handoff), one slug+hash subdirectory per canonical working directory. append puts the newest entry first, skips an identical entry, caps one entry at 8000 chars and rotates the file to HANDOFF.<timestamp>.md at 1MB. directory is an absolute path; omit it to use the Router's own directory. Only the router may call it.",
+    summary: "按目录维护 Router 交接文档：记关键发现/突破/决策/坑点，可读可列。",
+    params: [
+      { name: "action", required: true, type: "string", values: ["append", "read", "list"], note: "动作" },
+      {
+        name: "kind",
+        required: false,
+        type: "string",
+        values: ["discovery", "breakthrough", "decision", "pitfall"],
+        note: "append 默认 discovery",
+      },
+      { name: "title", required: false, type: "string", note: "append 必填：一行结论" },
+      { name: "text", required: false, type: "string", note: "append 必填：事实/证据" },
+      { name: "directory", required: false, type: "string", note: "绝对路径；缺省 Router 目录" },
+      { name: "offset", required: false, type: "number", note: "read 起始字符，默认 0" },
+      { name: "limit", required: false, type: "number", note: "read 默认 8000；list 默认 20" },
+    ],
+    risk: "write",
+    permission: "status",
+    confirmation: "自动执行（permission: status）：只写固定数据目录并按目录分区，不触碰工作区。",
+    usage: [
+      "存储：$XDG_DATA_HOME/opencode-superagent/handoff/<dirKey>/HANDOFF.md（缺省 ~/.local/share/...），一目录一份。",
+      "只记结论与证据（路径、命令、commit、原因）；不写常规进度、原始日志和猜测。",
+      "必写：已复验的根因/突破、反直觉约束、后续依赖的决策、反复踩的坑、用户要求记住的事实。",
+      "接手目录或重启后先 read，避免重复调查；list 看哪些目录已有交接文档。",
+      "相同条目自动跳过；单条上限 8000 字，文件到 1MB 自动归档。",
+      "跨会话备忘录，不替代工单、report 与 Worker 会话。Router-only。",
+    ],
+  },
+  {
     name: "worker_prompt",
     group: "control",
     description:
@@ -468,7 +501,9 @@ export function wrapText(text: string, width: number): Array<string> {
 
 /** One bulleted item, with continuation lines indented under the text. */
 function bullet(text: string, width: number): Array<string> {
-  return wrapText(`· ${text}`, width).map((line, index) => (index === 0 ? line : `  ${line}`))
+  // Wrap two cells narrower than the column: continuation lines pay the two
+  // cells of indentation, so the rendered line must not exceed `width`.
+  return wrapText(`· ${text}`, width - 2).map((line, index) => (index === 0 ? line : `  ${line}`))
 }
 
 /** A labelled paragraph whose continuation lines line up under the text. */
