@@ -3,6 +3,7 @@ import type { RpcHandlers } from "@opencode/plugin/effect/rpc"
 import { Effect } from "effect"
 import { registerAbort, runAbort } from "./src/abort.js"
 import { registerAgents } from "./src/agents.js"
+import { runClear } from "./src/clear.js"
 import { registerContext } from "./src/context.js"
 import { hydrateDirs, dirKeyFor, resolveDirectory } from "./src/dirs.js"
 import { registerTools } from "./src/dispatch.js"
@@ -248,6 +249,16 @@ export default Plugin.define({
           runAbort(ctx, input).pipe(
             Effect.map((result) => ({ text: result.output.text })),
             Effect.catchTag("Tool.Error", (error) => Effect.fail(context.error("abort.rejected", error.message, {}))),
+          ),
+        clear: (input, context) =>
+          runClear(ctx, input).pipe(
+            Effect.map((result) => ({ sessionID: result.sessionID, text: result.text })),
+            Effect.catch((cause) => {
+              const detail = cause instanceof Error ? cause.message : String(cause)
+              return Effect.logWarning("superagent clear handler failed", { cause }).pipe(
+                Effect.andThen(Effect.fail(context.error("clear.failed", detail, { message: detail }))),
+              )
+            }),
           ),
       })
       .pipe(Effect.orDie)

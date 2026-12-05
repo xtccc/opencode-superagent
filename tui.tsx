@@ -64,6 +64,7 @@ const RUNNERS: Record<CommandRun, (context: Plugin.Context, input?: string) => P
   abort: (context) => abort(context),
   tools: (context) => tools(context),
   detail: (context, input) => ticket(context, input),
+  clear: (context) => clear(context),
 }
 
 export default Plugin.define({
@@ -957,6 +958,29 @@ async function open(context: Plugin.Context) {
     gotoSession(context, sessionID)
   } catch (error) {
     context.ui.toast.show({ title: "Superagent", message: message(error), variant: "error" })
+  }
+}
+
+/**
+ * `/superagent-clear`: the destructive reset OpenCode's built-in `/clear`
+ * cannot provide for a resident Router. It asks first because it deletes the
+ * partition's Worker sessions and trigger history; tickets stay as the ledger.
+ */
+async function clear(context: Plugin.Context) {
+  const confirmed = await context.ui.dialog.confirm({
+    title: "Superagent clear",
+    message:
+      "将清空当前目录的 superagent 状态：中断并删除该目录的 Worker，清空 pending、thread 亲和与 trigger 历史，然后重建 Router。工单与目录别名保留。继续？",
+    label: { confirm: "清空", cancel: "取消" },
+  })
+  if (confirmed !== true) return
+  try {
+    const rpc = context.client.rpc(Definition)
+    const result = await rpc.clear(directoryInput(context), options(context))
+    context.ui.toast.show({ title: "Superagent clear", message: result.text, variant: "success" })
+    gotoSession(context, result.sessionID)
+  } catch (error) {
+    context.ui.toast.show({ title: "Superagent clear", message: message(error), variant: "error" })
   }
 }
 

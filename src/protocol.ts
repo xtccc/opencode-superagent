@@ -156,6 +156,23 @@ export const Definition = Rpc.define({
       output: Schema.toStandardSchemaV1(Schema.Struct({ text: Schema.String })),
       errors: { "abort.rejected": Schema.toStandardSchemaV1(Schema.Struct({})) },
     },
+    // User-facing `/superagent-clear`: reset one directory's partition and
+    // rebuild its Router. The TUI passes its session directory; with
+    // partitioning off this collapses to the default partition.
+    clear: {
+      input: Schema.toStandardSchemaV1(
+        Schema.Struct({
+          directory: Schema.optionalKey(Schema.String),
+        }),
+      ),
+      output: Schema.toStandardSchemaV1(
+        Schema.Struct({
+          sessionID: Schema.String,
+          text: Schema.String,
+        }),
+      ),
+      errors: { "clear.failed": Schema.toStandardSchemaV1(Schema.Struct({ message: Schema.String })) },
+    },
   },
   events: {},
 })

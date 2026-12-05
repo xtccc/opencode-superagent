@@ -7,6 +7,15 @@ version is independent of the main OpenCode line (see README, "发布与构建")
 
 ### Added
 
+- **`/superagent-clear`: a real reset for the resident Router.** OpenCode's
+  built-in `/clear` only closes the tab and opens a new session, while
+  `ensureRouter` deliberately reuses the partition's Router pointer, so it can
+  never reset superagent. The new TUI command (and the `clear` RPC) confirms,
+  then interrupts and deletes the partition's Worker sessions, clears the
+  pending queue, thread affinity and trigger history, removes the old Router
+  session and creates a fresh one. Tickets and directory aliases are kept as
+  the ledger. The built-in `/clear` is untouched.
+
 - **Cross-session handoff document for the Router.** The new router-only
   `handoff` tool keeps one Markdown document per working directory under
   `$XDG_DATA_HOME/opencode-superagent/handoff/<dirKey>/HANDOFF.md`

@@ -101,7 +101,7 @@ export const PENDING_PREFIX = "pending:"
 const pendingKey = (id: string): string => `${PENDING_PREFIX}${id}`
 
 /** Stable queue identity: explicit id, else source/thread/creation time. */
-function pendingID(trigger: TriggerInput, arrivedAt: number): string {
+export function pendingID(trigger: TriggerInput, arrivedAt: number): string {
   return trigger.id ?? `${trigger.source}:${trigger.threadID}:${trigger.createdAt ?? arrivedAt}`
 }
 

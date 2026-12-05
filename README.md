@@ -39,7 +39,7 @@
 - thread 亲和（粘性续聊）：首次出现的事件进入 Router 建 Worker，后续事件回到同一 Worker 继续（已结束会被唤起，不会每句话建新会话）。
 - 批处理：相邻事件合批，减少重复唤醒。
 - 工单：先登记「要什么 + 怎么算完成」，再派活，Worker 终态自动回写；被中断的 Worker 把工单落到 `blocked`，重开即可原单重派。
-- TUI 入口：`/superagent`、`/tickets`、`/alltickets`、`/abort`、`/tools`、`/ticket <id>`（见[使用](#使用-tui-命令)）；工单可用侧栏显示的 4 位短 ID 搜索。
+- TUI 入口：`/superagent`、`/superagent-clear`、`/tickets`、`/alltickets`、`/abort`、`/tools`、`/ticket <id>`（见[使用](#使用-tui-命令)）；工单可用侧栏显示的 4 位短 ID 搜索。
 
 ### 不做什么 P0 边界
 
@@ -129,6 +129,7 @@ opencode plugin add opencode-superagent
 | 命令 | 命令面板名称 | 作用 |
 | --- | --- | --- |
 | `/superagent` | Superagent | 通过 RPC 创建/获取 Router 会话并跳转过去。 |
+| `/superagent-clear` | Superagent clear | 真正清空当前会话目录的 superagent 分区并重开 Router：先确认，再中断并删除该目录的 Worker、清空 pending 队列、thread 亲和与 trigger 历史，删除旧 Router 会话并创建新会话后跳转过去。工单与目录别名保留。OpenCode 自带的 `/clear` 只是关 tab 开新会话，清不掉常驻 Router（`ensureRouter` 会复用同一个会话），所以需要这个独立命令。 |
 | `/tickets` | Superagent tickets | 两级浏览：列表（工单在前、worker 在后）→ 详情。列表里 `⏎` 进详情、`/` 搜索、`q`/`esc` 退出；行尾 `p1 w=xxx123` 的 `w=` 是该工单**最近一次** dispatch 的 worker 会话尾 6 位（没派过不显示）。详情里 `⏎` 进入该行的 worker 会话（工单取最近一次 dispatch 的 worker，先 `session.get` 校验，会话已不存在时提示「该工单的会话 … 不可用」；无 worker 时提示「该工单暂无会话」）、`q`/`esc` 返回列表（搜索词与光标保留），`↑↓`/`PgUp`/`PgDn` 滚动详情。自绘面板（`src/tui-picker.ts`）按终端尺寸放大：默认占终端高度的 75%（12–30 行可见），窄终端自动收列宽。 |
 | `/alltickets` | Superagent all tickets | **跨所有分区**聚合浏览工单（`/tickets` 只看当前会话目录）。面板标题是「共 N 条，K 个目录」，工单按**目录分组**，每组前有一行「目录 <路径> · <分区 key> · <n> 条」；组内仍是工单本身（`⏎` 看详情、`/` 搜索、`q`/`esc` 退出，详情里 `⏎` 进入该工单最近一次 dispatch 的 worker 会话）。只有一个分区时输出与 `/tickets` 逐字节相同（不加多余的总计行）。适合「网关同时服务多个目录，想一眼看到每个目录各压了多少工单」的场景。 |
 | `/abort` | Superagent abort worker | 选择要终止的 Worker，或首项「清理全部已结束 worker」（`stale`）批量清理；结果显示在 toast 里。 |
@@ -394,13 +395,14 @@ context.ui.slot({ append: "sidebar.content", render: () => <SidebarTickets conte
 
 ## RPC 接口
 
-TUI 侧只依赖 `src/protocol.ts` 导出的 `Definition`（`id: "opencode.superagent"`）与 `src/tools.ts` 的工具目录（`/tools` 直接渲染它，不发 RPC）。服务端注册的就是同一个 `Definition` 对象（`server.ts` 的 `ServerDefinition = Definition`），所以方法、入参/出参和声明错误两边不会漂移。TUI 实际调用六个方法：
+TUI 侧只依赖 `src/protocol.ts` 导出的 `Definition`（`id: "opencode.superagent"`）与 `src/tools.ts` 的工具目录（`/tools` 直接渲染它，不发 RPC）。服务端注册的就是同一个 `Definition` 对象（`server.ts` 的 `ServerDefinition = Definition`），所以方法、入参/出参和声明错误两边不会漂移。TUI 实际调用七个方法：
 
 - `router({ directory? }) -> { sessionID }`：创建或返回 Router 会话。带 `directory` 时打开/复用该目录分区的 Router（`perDirectoryRouter` 打开时创建在该目录）；关闭开关时仍落到唯一的默认 Router。
 - `status({ directory? }) -> { version?, router?, pending, workers, partitions?, dirKey?, directory? }`（`workers[]` 每项可带可选 `usage: "ctx=... "`，来自机械读取的 `lastUsage`）：`version` 是当前网关加载的插件版本（启动日志里也有），演示命令用它等待 `T-1` 的 Worker 就绪。Router 尚未创建时返回 `{ version, pending, workers }`，省略 `router` 键（显式 `undefined` 会导致输出校验失败）。不传 `directory` 是聚合视图；`perDirectoryRouter` 打开且存在两个以上活跃分区时额外返回 `partitions`（每区的 `dirKey`/`directory`/`router`/`pending`/`workers`/`running`，空分区省略），只有一个分区时不出现该字段（与阶段 2b 逐字节一致）；传了 `directory` 只返回该分区并回显 `dirKey`/`directory`，不返回 `partitions`。
 - `trigger({ source, threadID, author?, text, title?, createdAt?, id? }) -> { route, sessionID? }`：注入一条事件，`route` 为 `router` / `worker` / `dropped`。
 - `abort({ sessionID?, reason?, all?, stale? }) -> { text }`：终止/清理 Worker，被拒绝时抛 `abort.rejected`（带可读 message）。TUI 的 `/abort`（或命令面板「Superagent abort worker」）会列出 Worker 供选择，首项是「清理全部已结束 worker」。
 - `tickets({ threadID?, status?, limit?, directory?, all? }) -> { text }`：渲染工单列表（按状态分组，窄终端友好），对应侧栏面板与 `/tickets` 的列表页。传 `directory` 只列该目录分区（TUI 会传当前会话目录）；不传仍是进程级列表。`all: true` 是**聚合视图**：列出**所有分区**的工单并按目录分组，文本开头是「共 N 条，K 个目录」，每组前有一行「目录 <路径> · <分区 key> · <n> 条」（该分区可能还有更多工单时写作「<n>+ 条」）；只有一个分区时输出与不传 `all` 逐字节相同（单分区不添噪音）。`limit` 在聚合视图下是**每分区**的上限。`all` 与 `directory` 同时给时以 `all` 为准（聚合视图不看单个目录）。内存页不足时回源 KV 补齐，被裁剪的老单不会显示成缺失。`status` 是闭合枚举，传非法值（如 `DONE`、拼写错误）会直接被协议校验拒绝，不会退化成「不过滤的完整列表」；服务端另有 `tickets.invalid_status` 作为第二道防线。
+- `clear({ directory? }) -> { sessionID, text }`：清空该目录分区并重建 Router（`/superagent-clear`）：中断并删除该分区的 Worker 会话、清空 pending/thread 亲和/trigger 历史，删除旧 Router 会话后创建新会话；工单与目录别名保留。失败抛 `clear.failed`。
 - `ticket({ ticketID }) -> { text }`：渲染单张工单详情，对应 `/ticket <id>`；内存未命中时从 KV 读一次再渲染，确实不存在才回 `没有找到工单 <id>`。
 
 契约里还声明了 `dispatch` 与 `stop`：两者只给 Router 的工具使用，**RPC 调用一律 fail-closed**。RPC 传输层不提供调用方 session（`RpcCallContext` 只有 `error`），入参里的 `caller`/`routerID` 可伪造（router id 在 `status` 里公开），因此 `dispatch` 固定返回 `dispatch.rejected`、`stop` 固定返回 `stop.rejected`，既不会建 Worker 也不会中断 Worker。这两个错误与其他方法一样声明在共享 `Definition` 里，server 与 TUI 读同一份定义；真正的 Router 通过工具干活，工具的 `context.sessionID` 由宿主提供，是唯一被信任的身份来源。

@@ -14,8 +14,16 @@ const names = COMMANDS.map((command) => command.slash.name)
 
 describe("registered slash commands", () => {
   test("the command set has no `/task` and no second ticket list", () => {
-    // open, tickets, alltickets, abort, tools, ticket
-    expect(names).toEqual(["superagent", "tickets", "alltickets", "abort", "tools", "ticket"])
+    // open, tickets, alltickets, abort, tools, ticket, clear
+    expect(names).toEqual([
+      "superagent",
+      "tickets",
+      "alltickets",
+      "abort",
+      "tools",
+      "ticket",
+      "superagent-clear",
+    ])
     expect(names).not.toContain("task")
   })
 
@@ -57,6 +65,16 @@ describe("registered slash commands", () => {
       "alltickets",
       "ticket",
     ])
+  })
+
+  test("`/superagent-clear` is a separate reset command, not OpenCode's `/clear`", () => {
+    const clear = COMMANDS.find((command) => command.slash.name === "superagent-clear")
+    expect(clear?.run).toBe("clear")
+    expect(clear?.id).toBe("superagent.clear")
+    expect(clear?.slash.arguments).toBeUndefined()
+    // The built-in `/clear` must stay available: the reset is explicit.
+    expect(names).not.toContain("clear")
+    expect(clear?.description).toContain("/clear")
   })
 
   test("no slash name or alias is registered twice", () => {

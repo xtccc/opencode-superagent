@@ -161,6 +161,10 @@ function harness(): Harness {
     },
     interrupt: ({ sessionID }: { sessionID: string }) => Effect.succeed({ sessionID, interrupted: true }),
     wait: ({ sessionID }: { sessionID: string }) => Effect.succeed({ sessionID }),
+    remove: ({ sessionID }: { sessionID: string }) =>
+      Effect.sync(() => {
+        sessions.delete(sessionID)
+      }),
     context: () => Effect.succeed([] as ReadonlyArray<unknown>),
     hook: (name: string, callback: HookCallback) =>
       Effect.sync(() => {
@@ -427,7 +431,17 @@ describe("composition root: RPC surface", () => {
     expect(h.rpc.definition).toBe(Definition)
     expect(h.rpc.definition).toBe(ServerDefinition)
     const declared = Object.keys(Definition.methods).sort()
-    expect(declared).toEqual(["abort", "dispatch", "router", "status", "stop", "ticket", "tickets", "trigger"])
+    expect(declared).toEqual([
+      "abort",
+      "clear",
+      "dispatch",
+      "router",
+      "status",
+      "stop",
+      "ticket",
+      "tickets",
+      "trigger",
+    ])
     expect(Object.keys(h.rpc.handlers ?? {}).sort()).toEqual(declared)
     for (const name of declared) expect(typeof h.rpc.handlers?.[name]).toBe("function")
   })
@@ -493,5 +507,56 @@ describe("composition root: RPC surface", () => {
     }
     const abort = (await failWith(handler("abort")({ sessionID: WORKER }, context))) as { type: string }
     expect(abort.type).toBe("abort.rejected")
+  })
+
+  test("clear drops the partition state and replaces the Router session", async () => {
+    const h = await setup(harness())
+    type Handler = (input: unknown, context: unknown) => Effect.Effect<unknown, unknown>
+    const handler = (name: string): Handler => {
+      const fn = h.rpc.handlers?.[name]
+      if (fn === undefined) throw new Error(`rpc handler ${name} was not registered`)
+      return fn
+    }
+    const context = {
+      error: (type: string, message: string, data: unknown) => ({ type, message, data }),
+    }
+
+    const firstRouter = (await succeed(
+      handler("router")({ directory: "/opt/superagent-test" }, context),
+    )) as { sessionID: string }
+    expect(h.sessions.has(firstRouter.sessionID)).toBe(true)
+
+    // A finished worker record + session that clear must remove.
+    const workerID = "ses_worker_clear"
+    h.sessions.set(workerID, { id: workerID, time: { busy: 1, idle: 2 } })
+    store.workers.set(workerID, {
+      sessionID: workerID,
+      threadID: "thread:clear",
+      threads: ["thread:clear"],
+      state: "done",
+      createdAt: 1,
+      updatedAt: 2,
+    })
+    store.pending.push({
+      trigger: { id: "test:clear:1", source: "test", threadID: "thread:clear", text: "queued", createdAt: 1 },
+      arrivedAt: Date.now(),
+    })
+    store.threads.set("thread:clear", [workerID])
+    threadDirs.set("thread:clear", "/opt/superagent-test")
+
+    const cleared = (await succeed(
+      handler("clear")({ directory: "/opt/superagent-test" }, context),
+    )) as { sessionID: string; text: string }
+    expect(cleared.sessionID).not.toBe(firstRouter.sessionID)
+    expect(h.sessions.has(firstRouter.sessionID)).toBe(false)
+    expect(h.sessions.has(cleared.sessionID)).toBe(true)
+    expect(cleared.text).toContain("Superagent 已清空")
+    expect(cleared.text).toContain("Worker：1 个")
+    expect(store.workers.has(workerID)).toBe(false)
+    expect(h.sessions.has(workerID)).toBe(false)
+    expect(store.pending).toHaveLength(0)
+    expect(store.threads.has("thread:clear")).toBe(false)
+    expect(threadDirs.has("thread:clear")).toBe(false)
+    expect(store.routerID).toBe(cleared.sessionID)
   })
 })

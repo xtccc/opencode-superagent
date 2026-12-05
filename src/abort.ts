@@ -207,6 +207,28 @@ export const runAbort = Effect.fn("superagent.abort")(function* (
   return render(results)
 })
 
+/**
+ * Abort every worker owned by one partition, without the router-only guard.
+ * Used by the user-facing `clear` RPC: unlike `runAbort({ all: true })` it can
+ * never reach another directory's workers, and unlike `stale` it interrupts
+ * running ones so no report lands in the fresh Router afterwards.
+ */
+export const abortPartitionWorkers = Effect.fn("superagent.abortPartition")(function* (
+  ctx: Plugin.Context,
+  dirKey: string,
+  reason: string,
+) {
+  const targets = [...store.workers.values()]
+    .filter((worker) => dirKeyForWorker(worker) === dirKey)
+    .map((worker) => worker.sessionID)
+  const results: Array<AbortResult> = []
+  for (const sessionID of targets) {
+    const result = yield* abortWorker(ctx, sessionID, reason)
+    if (result !== undefined) results.push(result)
+  }
+  return results
+})
+
 export const registerAbort = Effect.fn("superagent.registerAbort")(function* (ctx: Plugin.Context) {
   yield* ctx.tool.transform((editor) => {
     editor.add({

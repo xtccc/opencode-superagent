@@ -11,7 +11,7 @@
  */
 
 /** Handler key: `tui.tsx` binds each one to a function in this file's sibling module. */
-export type CommandRun = "open" | "browse" | "browseAll" | "abort" | "tools" | "detail"
+export type CommandRun = "open" | "browse" | "browseAll" | "abort" | "tools" | "detail" | "clear"
 
 /** One command, minus the handler the renderer adds. */
 export interface CommandSpec {
@@ -77,5 +77,14 @@ export const COMMANDS: ReadonlyArray<CommandSpec> = [
     palette: true,
     slash: { name: "ticket", arguments: true },
     run: "detail",
+  },
+  {
+    id: "superagent.clear",
+    title: "Superagent clear",
+    description:
+      "清空当前目录的 superagent 分区并重开 Router：中断并删除 Worker、清空 pending/thread 亲和/trigger 历史；工单与目录别名保留。OpenCode 自带的 /clear 只开新会话，清不掉常驻 Router",
+    palette: true,
+    slash: { name: "superagent-clear" },
+    run: "clear",
   },
 ]
