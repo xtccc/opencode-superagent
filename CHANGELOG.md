@@ -5,6 +5,10 @@ version is independent of the main OpenCode line (see README, "发布与构建")
 
 ## Unreleased
 
+Nothing yet — see 0.8.0 below.
+
+## 0.8.0 — 2026-12-05
+
 ### Added
 
 - **`/superagent-clear`: a real reset for the resident Router.** OpenCode's
